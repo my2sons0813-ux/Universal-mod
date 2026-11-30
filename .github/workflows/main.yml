@@ -3,16 +3,14 @@ name: Build StageTime Universal Menu
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download Project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Java
@@ -21,35 +19,207 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Locate Android Project
-        id: project
-        run: |
-          if [ -f settings.gradle ]; then
-            echo "dir=." >> $GITHUB_OUTPUT
-          elif [ -f StageTimeUniversalMenu/settings.gradle ]; then
-            echo "dir=StageTimeUniversalMenu" >> $GITHUB_OUTPUT
-          else
-            echo "Android project not found"
-            exit 1
-          fi
-
-      - name: Install Android SDK
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Setup Gradle
+      - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Create Android App
+        run: |
+          mkdir -p app/src/main/java/com/example/stagetimemenu
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "StageTimeUniversalMenu"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.example.stagetimemenu'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.example.stagetimemenu'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="StageTime Universal Menu"
+                  android:allowBackup="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/example/stagetimemenu/MainActivity.java <<'EOF'
+          package com.example.stagetimemenu;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              LinearLayout layout;
+              int purple = Color.rgb(160, 70, 255);
+
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  showHome();
+              }
+
+              void setup(String title) {
+                  ScrollView scroll = new ScrollView(this);
+                  layout = new LinearLayout(this);
+                  layout.setOrientation(1);
+                  layout.setPadding(24, 35, 24, 35);
+                  layout.setBackgroundColor(Color.rgb(15, 12, 24));
+                  scroll.addView(layout);
+                  setContentView(scroll);
+
+                  TextView heading = new TextView(this);
+                  heading.setText(title);
+                  heading.setTextSize(27);
+                  heading.setTextColor(purple);
+                  heading.setGravity(Gravity.CENTER);
+                  layout.addView(heading);
+
+                  TextView subtitle = new TextView(this);
+                  subtitle.setText("UNIVERSAL VR MENU  •  VERSION 1.0");
+                  subtitle.setTextColor(Color.LTGRAY);
+                  subtitle.setGravity(Gravity.CENTER);
+                  subtitle.setPadding(0, 12, 0, 25);
+                  layout.addView(subtitle);
+              }
+
+              void button(String name, Runnable action) {
+                  Button b = new Button(this);
+                  b.setText(name);
+                  b.setTextColor(Color.WHITE);
+                  b.setBackgroundTintList(
+                      android.content.res.ColorStateList.valueOf(purple));
+                  layout.addView(b);
+                  b.setOnClickListener(v -> action.run());
+              }
+
+              void toggle(String name) {
+                  Switch s = new Switch(this);
+                  s.setText(name);
+                  s.setTextColor(Color.WHITE);
+                  s.setPadding(5, 15, 5, 15);
+                  layout.addView(s);
+              }
+
+              void showHome() {
+                  setup("STAGETIME MENU");
+                  button("PLAYER SETTINGS", () -> showPlayer());
+                  button("VISUAL SETTINGS", () -> showVisuals());
+                  button("GAME SELECTOR", () -> showGames());
+                  button("CUSTOMIZATION", () -> showCustom());
+                  button("SETTINGS", () -> showSettings());
+              }
+
+              void showPlayer() {
+                  setup("PLAYER SETTINGS");
+                  toggle("Enable practice mode");
+                  toggle("Custom movement profile");
+                  toggle("Save player preferences");
+                  button("BACK", () -> showHome());
+              }
+
+              void showVisuals() {
+                  setup("VISUAL SETTINGS");
+                  toggle("Dark theme");
+                  toggle("Purple interface");
+                  toggle("Large buttons");
+                  button("BACK", () -> showHome());
+              }
+
+              void showGames() {
+                  setup("GAME SELECTOR");
+                  button("StageTime VR", () -> showInfo());
+                  button("Other VR Games", () -> showInfo());
+                  button("BACK", () -> showHome());
+              }
+
+              void showCustom() {
+                  setup("CUSTOMIZATION");
+                  toggle("Purple theme");
+                  toggle("Compact layout");
+                  toggle("Show descriptions");
+                  button("BACK", () -> showHome());
+              }
+
+              void showSettings() {
+                  setup("SETTINGS");
+                  toggle("Remember preferences");
+                  toggle("Haptic feedback");
+                  button("BACK", () -> showHome());
+              }
+
+              void showInfo() {
+                  setup("GAME INFORMATION");
+                  TextView info = new TextView(this);
+                  info.setText("This is a standalone menu. It does not modify or control other games.");
+                  info.setTextColor(Color.WHITE);
+                  info.setTextSize(17);
+                  layout.addView(info);
+                  button("BACK", () -> showGames());
+              }
+          }
+          EOF
+
       - name: Build APK
-        working-directory: ${{ steps.project.outputs.dir }}
         run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StageTime-Universal-Menu
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          name: StageTime-Universal-Menu-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
